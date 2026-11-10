@@ -5,7 +5,7 @@ cols = ["checking", "duration(months)", "credit_history", "purpose", "Credit_amo
         "residence_since", "property", "age", "other_installments", "housing",
         "existing_credits", "job", "liable_people", "telephone", "foreign_worker", "target"]
 
-df = pd.read_csv("german.data", sep=" ", header=None, names=cols)
+df = pd.read_csv("German data.csv", sep=" ", header=None, names=cols)
 df["bad_credit"] = (df.pop("target") == 2).astype(int)
 
 df["sex"] = df["personal_status"].map(
@@ -48,12 +48,25 @@ for col, m in labels.items():
     df[col] = df[col].map(m)
 
 assert df.shape == (1000, 22) and not df.isna().any().any()
+assert df["bad_credit"].sum() == 300          # 1 = bad outcome (project rule)
 
-X = pd.get_dummies(df.drop(columns="bad_credit"), drop_first=True)   # model-ready
-y = df["bad_credit"]
+# sensitive columns: report how they relate to risk, never use as predictors
+sens = ["sex", "personal_status", "foreign_worker"]
+df[sens + ["bad_credit"]].to_csv("german_sensitive.csv", index=False)
+df = df.drop(columns=sens)
 
-pd.set_option("display.width", 200)
-pd.set_option("display.max_columns", None)
+# ordinal versions of ordered columns (checking/savings have unordered
+# "no account"/"unknown" levels, so they stay categorical)
+df["employment_ord"] = df["employment"].map({"unemployed": 0, "<1 yr": 1, "1-4 yrs": 2, "4-7 yrs": 3, ">=7 yrs": 4})
+df["job_ord"] = df["job"].map({"unemployed/unskilled non-resident": 0, "unskilled resident": 1,
+                               "skilled": 2, "management/highly qualified": 3})
+df.to_csv("german_clean.csv", index=False)
 
+# shared stratified split: everyone loads these two files, nobody re-splits
+from sklearn.model_selection import train_test_split
+tr, te = train_test_split(df, test_size=0.2, stratify=df["bad_credit"], random_state=42)
+tr.to_csv("german_train.csv", index=False)
+te.to_csv("german_test.csv", index=False)
 
-print(df.head(10).T)
+if __name__ == "__main__":
+    print(df.shape, tr.shape, te.shape, df["bad_credit"].mean(), tr["bad_credit"].mean(), te["bad_credit"].mean())
