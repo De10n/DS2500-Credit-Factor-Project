@@ -18,7 +18,7 @@ class DatasetStats:
     """Calculates descriptive and distribution statsitics"""
 
     def __init__ (self, data: pd.DataFrame):
-        self.data = data.copy
+        self.data = data.copy()
 
     def mean(self, column: str):
         return float(self.data[column].mean())
