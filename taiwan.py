@@ -1,5 +1,6 @@
 #clean
 import pandas as pd
+from eda import DatasetStats
 
 def clean_taiwan_data (
     filepath: str= "Taiwan data.csv"
@@ -59,4 +60,5 @@ def clean_taiwan_data (
 
 if __name__ == "__main__":
     df_cleaned = clean_taiwan_data()
-
+    stats = DatasetStats(df_cleaned)
+    print(stats.summary().round(2))
