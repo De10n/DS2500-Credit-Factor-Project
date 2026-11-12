@@ -30,7 +30,8 @@ df = df[~too_empty].copy()
 #    e.g. BAD rate is ~62% when DEBTINC is missing vs ~9% when present)
 filled = {}
 for c in df.columns:
-    if df[c].isna().any():
+    # REASON/JOB skipped: their "Unknown" category already encodes missingness (a flag would duplicate it)
+    if c not in CAT_COLS and df[c].isna().any():
         df[f"{c}_MISSING"] = df[c].isna().astype(int)
 
 # 5. Outliers: winsorise upper tail at the 99th percentile (keeps the rows)
