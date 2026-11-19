@@ -7,3 +7,7 @@ The big remaining task after that is modeling. By Nov 22, Justin finishes the lo
 We're on track for German Credit and plan to start modeling Taiwan or HMEQ. HMEQ shares only a few traits with German Credit (job, loan amount, delinquency, debt ratio) and has a lot of missing data. If too few shared features remain, we'll cut it to descriptive analysis, as our proposal allowed, and explain why.
 
 Since only 20 to 30% of applicants are bad risks, accuracy alone would be misleading. We'll focus on bad-risk recall and ROC-AUC, with precision, F1, and confusion matrices as backup, and compare training vs. test results to check for overfitting. Because German Credit's test set has only about 90 bad cases, we'll also use 5-fold cross-validation.
+
+
+
+We are comparing primary variables shared with all three data sets. We will have a secondary variable that is only in German data set.
