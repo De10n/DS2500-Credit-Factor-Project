@@ -10,4 +10,4 @@ Since only 20 to 30% of applicants are bad risks, accuracy alone would be mislea
 
 
 
-We are comparing primary variables shared with all three data sets. We will have a secondary variable that is only in German data set.
+Find variables that are included in (HMEQ, German), (HMEQ, Taiwan), (German, Taiwan), and (German, HMEQ, Taiwan). 4 separate data sets that combines each respectively. Either binomial, (variable vs default risk and find probability). Or ML for each model (model a,b,c,and d). How do we answer question for ML? 
