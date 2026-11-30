@@ -1,7 +1,9 @@
 """Clean hmeq.csv -> hmeq_clean.csv (the original file is only read, never written)."""
 import pandas as pd
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 
-SRC, DST = "hmeq.csv", "hmeq_clean.csv"
+SRC, DST = ROOT / "hmeq.csv", ROOT / "hmeq_clean.csv"
 CAT_COLS = ["REASON", "JOB"]
 COUNT_COLS = ["DEROG", "DELINQ", "NINQ", "CLNO"]          # should be whole numbers
 CAP_COLS = ["LOAN", "MORTDUE", "VALUE", "CLAGE", "DEBTINC"]  # heavy right tails

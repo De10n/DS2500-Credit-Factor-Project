@@ -1,9 +1,11 @@
 #clean
 import pandas as pd
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 from eda import DatasetStats
 
 def clean_taiwan_data (
-    filepath: str= "Taiwan data.csv"
+    filepath: str = str(ROOT / "Taiwan data.csv")
 ):
     df = pd.read_csv(filepath, header = 1)
     df = df.rename(
@@ -55,7 +57,7 @@ def clean_taiwan_data (
     df["Marriage"] = df["Marriage"].map(marriage_map)
     df["Default"] = df["Default"].map(default_map)
 
-    df.to_csv("Taiwan_data_cleaned_original_schema.csv", index=False)
+    df.to_csv(ROOT / "Taiwan_data_cleaned_original_schema.csv", index=False)
     return df
 
 if __name__ == "__main__":

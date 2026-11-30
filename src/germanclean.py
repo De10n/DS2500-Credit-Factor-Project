@@ -1,12 +1,14 @@
 #clean
 import pandas as pd
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 
 cols = ["checking", "duration(months)", "credit_history", "purpose", "Credit_amount", "savings/bonds",
         "employment", "installment_rate", "personal_status", "other_debtors",
         "residence_since", "property", "age", "other_installments", "housing",
         "existing_credits", "job", "liable_people", "telephone", "foreign_worker", "target"]
 
-df = pd.read_csv("German data.csv", sep=" ", header=None, names=cols)
+df = pd.read_csv(ROOT / "German data.csv", sep=" ", header=None, names=cols)
 
 # project rule: 1 = bad outcome (raw target is 1 = good, 2 = bad)
 df["bad_credit"] = (df.pop("target") == 2).astype(int)
@@ -52,4 +54,4 @@ df_cleaned = df.drop_duplicates().reset_index(drop=True)
 
 assert not df_cleaned.isna().any().any()   # every code was found in the labels
 
-df_cleaned.to_csv("German_data_cleaned.csv", index=False)
+df_cleaned.to_csv(ROOT / "German_data_cleaned.csv", index=False)
