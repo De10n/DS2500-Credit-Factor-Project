@@ -16,10 +16,14 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "results"
 
 
-def load_german():
+SENSITIVE = ["personal_status", "foreign_worker"]
+
+
+def load_german(keep_sensitive=False):
     df = pd.read_csv(ROOT / "German_data_cleaned.csv")
     y = df.pop("bad_credit")
-    df = df.drop(columns=["personal_status", "foreign_worker"])  # sensitive: report only
+    if not keep_sensitive:
+        df = df.drop(columns=SENSITIVE)  # sensitive: never in the prediction models
     # employment has a real order, so it becomes a number; the rest get dummies
     df["employment"] = df["employment"].map({"unemployed": 0, "< 1 year": 1, "1 to < 4 years": 2,
                                              "4 to < 7 years": 3, ">= 7 years": 4})
@@ -75,7 +79,7 @@ def rank_single_variables():
     almost never says "bad", so every F1 would be 0. A variable only helps if its F1
     beats "flag everyone bad", which scores F1 = 2p / (1 + p) with p = test bad rate.
     """
-    X, y = load_german()
+    X, y = load_german(keep_sensitive=True)  # all 20: sensitive ones are ranked, not used to predict
     train, test = train_test_split(X.index, test_size=0.3, random_state=42)
     cutoff, p = y[train].mean(), y[test].mean()
     rows = []
@@ -90,6 +94,7 @@ def rank_single_variables():
     ranked = pd.DataFrame(rows).rename(columns={"model": "variable"}).sort_values("f1", ascending=False)
     ranked["flag_everyone_f1"] = 2 * p / (1 + p)
     ranked["beats_flag_everyone"] = ranked["f1"] > ranked["flag_everyone_f1"]
+    ranked["sensitive"] = ranked["variable"].isin(SENSITIVE)
     return ranked
 
 
@@ -107,6 +112,6 @@ if __name__ == "__main__":
     ranked = rank_single_variables()
     print("\nOne variable at a time (cutoff = training bad rate), ranked by F1:")
     print(ranked[["variable", "f1", "accuracy", "precision", "recall", "share_flagged",
-                  "beats_flag_everyone"]].round(3).to_string(index=False))
+                  "beats_flag_everyone", "sensitive"]].round(3).to_string(index=False))
     print(f"Flag everyone bad scores F1 {ranked['flag_everyone_f1'].iloc[0]:.3f}")
     ranked.to_csv(OUT / "single_variable_f1.csv", index=False)
