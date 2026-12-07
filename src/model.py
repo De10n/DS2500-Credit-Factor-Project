@@ -152,6 +152,22 @@ def shared_variable_models():
     return pd.DataFrame(together), alone
 
 
+def weighted_average(alone):
+    df = alone.assign(n=alone[["TN", "FP", "FN", "TP"]].sum(axis=1))
+    rows = []
+    for var, g in df.groupby("variables"):
+        w = g["n"] / g["n"].sum()
+        rows.append({"variable": var,
+                     "datasets": ", ".join(g["dataset"]),
+                     "people_tested": g["n"].sum(),
+                     "weighted_f1": (g["f1"] * w).sum(),
+                     "weighted_flag_everyone_f1": (g["flag_everyone_f1"] * w).sum(),
+                     "simple_average_f1": g["f1"].mean()})
+    out = pd.DataFrame(rows)
+    out["beats_flag_everyone"] = out["weighted_f1"] > out["weighted_flag_everyone_f1"]
+    return out.sort_values("weighted_f1", ascending=False)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     rows, top = run()
@@ -179,3 +195,8 @@ if __name__ == "__main__":
     print(alone[cols].sort_values(["dataset", "f1"], ascending=[True, False]).round(3).to_string(index=False))
     together.to_csv(OUT / "shared_variables_models.csv", index=False)
     alone.to_csv(OUT / "shared_variables_single.csv", index=False)
+
+    weighted = weighted_average(alone)
+    print("\nWeighted average F1 per shared variable (weight = people tested in each dataset):")
+    print(weighted.round(3).to_string(index=False))
+    weighted.to_csv(OUT / "shared_variables_weighted.csv", index=False)
