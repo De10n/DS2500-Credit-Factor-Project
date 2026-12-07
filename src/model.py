@@ -68,6 +68,31 @@ def run(name="German"):
     return rows, top[["dataset", "variable", "column", "coef", "raises_risk"]]
 
 
+def rank_single_variables():
+    """One logistic regression per variable, ranked by test F1 on the same 70/30 split.
+
+    The cutoff is the training bad rate (about 0.30): at 0.5 a one-variable model
+    almost never says "bad", so every F1 would be 0. A variable only helps if its F1
+    beats "flag everyone bad", which scores F1 = 2p / (1 + p) with p = test bad rate.
+    """
+    X, y = load_german()
+    train, test = train_test_split(X.index, test_size=0.3, random_state=42)
+    cutoff, p = y[train].mean(), y[test].mean()
+    rows = []
+    for var in X.columns:
+        Xv = pd.get_dummies(X[[var]], drop_first=True, dtype=int)
+        mean, std = Xv.loc[train].mean(), Xv.loc[train].std().replace(0, 1)
+        X_train, X_test = (Xv.loc[train] - mean) / std, (Xv.loc[test] - mean) / std
+        prob = LogisticRegression().fit(X_train, y[train]).predict_proba(X_test)[:, 1]
+        row = scores("German", var, y[test], (prob >= cutoff).astype(int))
+        row["share_flagged"] = (prob >= cutoff).mean()
+        rows.append(row)
+    ranked = pd.DataFrame(rows).rename(columns={"model": "variable"}).sort_values("f1", ascending=False)
+    ranked["flag_everyone_f1"] = 2 * p / (1 + p)
+    ranked["beats_flag_everyone"] = ranked["f1"] > ranked["flag_everyone_f1"]
+    return ranked
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     rows, top = run()
@@ -78,3 +103,10 @@ if __name__ == "__main__":
     print(metrics.round(3).to_string(index=False))
     metrics.to_csv(OUT / "metrics.csv", index=False)
     top.to_csv(OUT / "top_traits.csv", index=False)
+
+    ranked = rank_single_variables()
+    print("\nOne variable at a time (cutoff = training bad rate), ranked by F1:")
+    print(ranked[["variable", "f1", "accuracy", "precision", "recall", "share_flagged",
+                  "beats_flag_everyone"]].round(3).to_string(index=False))
+    print(f"Flag everyone bad scores F1 {ranked['flag_everyone_f1'].iloc[0]:.3f}")
+    ranked.to_csv(OUT / "single_variable_f1.csv", index=False)
