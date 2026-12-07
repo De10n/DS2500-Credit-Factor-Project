@@ -86,6 +86,72 @@ def rank_single_variables():
     return ranked
 
 
+def zscore(s):
+    return (s - s.mean()) / s.std()
+
+
+def shared_frames():
+    g = pd.read_csv(ROOT / "German_data_cleaned.csv")
+    t = pd.read_csv(ROOT / "Taiwan_data_cleaned_original_schema.csv")
+    h = pd.read_csv(ROOT / "hmeq_clean.csv")
+    german = pd.DataFrame({
+        "bad": g["bad_credit"],
+        "late_payment": (g["credit_history"] == "delay in paying off in the past").astype(int),
+        "amount": zscore(g["Credit_amount"]),
+        "debt_burden": zscore(g["installment_rate"]),
+        "age": g["age"],
+        "years_at_job": g["employment"].map({"unemployed": 0, "< 1 year": 1, "1 to < 4 years": 2,
+                                             "4 to < 7 years": 3, ">= 7 years": 4})})
+    taiwan = pd.DataFrame({
+        "bad": (t["Default"] == "Yes").astype(int),
+        "late_payment": (t["PAY_1"] >= 1).astype(int),
+        "amount": zscore(t["Limit"]),
+        "debt_burden": zscore(t["BILL_AMT1"] / t["Limit"]),
+        "age": t["Age"]})
+    hmeq = pd.DataFrame({
+        "bad": h["BAD"],
+        "late_payment": (h["DELINQ"] >= 1).astype(int),
+        "amount": zscore(h["LOAN"]),
+        "debt_burden": zscore(h["DEBTINC"]),
+        "years_at_job": pd.cut(h["YOJ"], [-1, 0.99, 3.99, 6.99, 99], labels=[1, 2, 3, 4]).astype(int)})
+    return german, {"Taiwan": taiwan, "HMEQ": hmeq}
+
+
+def shared_variable_models():
+    german, others = shared_frames()
+    train, test = train_test_split(german, test_size=0.3, random_state=42)
+    fit, val = train_test_split(train, test_size=0.2, random_state=21)
+    cutoff = train["bad"].mean()
+    together, alone = [], []
+
+    def evaluate(cols, model, label, out, other):
+        mean, std = train[cols].mean(), train[cols].std()
+        for tested_on, df in (("German", test), (other, others[other])):
+            prob = model.predict_proba((df[cols] - mean) / std)[:, 1]
+            row = scores(tested_on, label, df["bad"], (prob >= cutoff).astype(int))
+            p = df["bad"].mean()
+            row.update({"trained_on": "German", "variables": ", ".join(cols),
+                        "flag_everyone_f1": 2 * p / (1 + p), "share_flagged": (prob >= cutoff).mean()})
+            out.append(row)
+
+    for other, df in others.items():
+        cols = [c for c in df.columns if c != "bad"]
+        mean, std = train[cols].mean(), train[cols].std()
+        logit = LogisticRegression().fit((train[cols] - mean) / std, train["bad"])
+        evaluate(cols, logit, "Logistic regression", together, other)
+        best_k = max(range(3, 32, 2), key=lambda k: f1_score(
+            val["bad"], KNeighborsClassifier(n_neighbors=k).fit((fit[cols] - mean) / std, fit["bad"])
+            .predict((val[cols] - mean) / std)))
+        knn = KNeighborsClassifier(n_neighbors=best_k).fit((train[cols] - mean) / std, train["bad"])
+        evaluate(cols, knn, f"KNN (k={best_k})", together, other)
+        for col in cols:
+            m, s = train[col].mean(), train[col].std()
+            one = LogisticRegression().fit((train[[col]] - m) / s, train["bad"])
+            evaluate([col], one, "Logistic regression", alone, other)
+    alone = pd.DataFrame(alone).drop_duplicates(subset=["dataset", "variables"])
+    return pd.DataFrame(together), alone
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     rows, top = run()
@@ -103,3 +169,13 @@ if __name__ == "__main__":
                   "beats_flag_everyone", "sensitive"]].round(3).to_string(index=False))
     print(f"Flag everyone bad scores F1 {ranked['flag_everyone_f1'].iloc[0]:.3f}")
     ranked.to_csv(OUT / "single_variable_f1.csv", index=False)
+
+    together, alone = shared_variable_models()
+    cols = ["trained_on", "dataset", "model", "variables", "f1", "accuracy", "precision", "recall",
+            "flag_everyone_f1", "always_good_accuracy", "share_flagged"]
+    print("\nTrained on German with shared variables only (cutoff = German training bad rate):")
+    print(together[cols].round(3).to_string(index=False))
+    print("\nOne shared variable at a time, trained on German:")
+    print(alone[cols].sort_values(["dataset", "f1"], ascending=[True, False]).round(3).to_string(index=False))
+    together.to_csv(OUT / "shared_variables_models.csv", index=False)
+    alone.to_csv(OUT / "shared_variables_single.csv", index=False)

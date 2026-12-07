@@ -1,0 +1,19 @@
+dataset,variable,column,coef,raises_risk
+German,credit_history,credit_history=critical account / other credits existing (not at this bank),-0.6603922467877711,False
+German,checking,checking=no checking account,-0.6067468461457876,False
+German,installment_rate,installment_rate,0.3415663023416506,True
+German,age,age,-0.315119252502279,False
+German,purpose,purpose=car (used),-0.30812430559277215,False
+German,Credit_amount,Credit_amount,0.30049060845822956,True
+German,duration(months),duration(months),0.2554380263037969,True
+German,other_installments,other_installments=none,-0.19000452630441472,False
+German,existing_credits,existing_credits,0.17600859150042145,True
+German,savings/bonds,savings/bonds=< 100 DM,0.16659177683171372,True
+German,employment,employment,-0.16628023029944308,False
+German,property,property=real estate,-0.16356209812765352,False
+German,other_debtors,other_debtors=guarantor,-0.14653769546321996,False
+German,telephone,"telephone=yes, registered under the customer's name",-0.13500640936465208,False
+German,housing,housing=rent,0.12359370983865935,True
+German,job,job=unemployed / unskilled and non-resident,-0.08701634595347928,False
+German,residence_since,residence_since,0.031740773908501656,True
+German,liable_people,liable_people,0.004479145826301764,True
