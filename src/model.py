@@ -33,30 +33,30 @@ def scores(name, model, y_true, y_pred):
             "TN": tn, "FP": fp, "FN": fn, "TP": tp}
 
 
-def run(name="German"):
+def run():
     X, y = load_german()
     X = pd.get_dummies(X, drop_first=True, dtype=int, prefix_sep="=")
-    assert not X.isna().any().any(), f"{name} has blanks"
+    assert not X.isna().any().any(), "German has blanks"
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
     mean, std = X_train.mean(), X_train.std().replace(0, 1)
     X_train, X_test = (X_train - mean) / std, (X_test - mean) / std
 
     logit = LogisticRegression(max_iter=1000).fit(X_train, y_train)
-    rows = [scores(name, "Logistic regression", y_test, logit.predict(X_test))]
+    rows = [scores("German", "Logistic regression", y_test, logit.predict(X_test))]
 
     X_fit, X_val, y_fit, y_val = train_test_split(X_train, y_train, test_size=0.2, random_state=21)
     best_k = max(range(3, 32, 2), key=lambda k: f1_score(
         y_val, KNeighborsClassifier(n_neighbors=k).fit(X_fit, y_fit).predict(X_val)))
     knn = KNeighborsClassifier(n_neighbors=best_k).fit(X_train, y_train)
-    rows.append(scores(name, f"KNN (k={best_k})", y_test, knn.predict(X_test)))
+    rows.append(scores("German", f"KNN (k={best_k})", y_test, knn.predict(X_test)))
 
     coefs = pd.DataFrame({"column": X.columns, "coef": logit.coef_[0]})
     coefs["variable"] = coefs["column"].str.split("=").str[0]
     coefs["size"] = coefs["coef"].abs()
     top = coefs.loc[coefs.groupby("variable")["size"].idxmax()].sort_values("size", ascending=False)
     top["raises_risk"] = top["coef"] > 0
-    top.insert(0, "dataset", name)
+    top.insert(0, "dataset", "German")
     return rows, top[["dataset", "variable", "column", "coef", "raises_risk"]]
 
 
