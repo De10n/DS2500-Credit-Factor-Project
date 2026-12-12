@@ -86,6 +86,31 @@ def rank_single_variables():
     return ranked
 
 
+def rank_single_variables_knn():
+    X, y = load_german(keep_sensitive=True)
+    train, test = train_test_split(X.index, test_size=0.3, random_state=42)
+    fit, val = train_test_split(train, test_size=0.2, random_state=21)
+    cutoff, p = y[train].mean(), y[test].mean()
+    rows = []
+    for var in X.columns:
+        Xv = pd.get_dummies(X[[var]], drop_first=True, dtype=int)
+        mean, std = Xv.loc[train].mean(), Xv.loc[train].std().replace(0, 1)
+        Xv = (Xv - mean) / std
+        best_k = max(range(3, 32, 2), key=lambda k: f1_score(
+            y[val], (KNeighborsClassifier(n_neighbors=k).fit(Xv.loc[fit], y[fit])
+                     .predict_proba(Xv.loc[val])[:, 1] >= cutoff).astype(int)))
+        knn = KNeighborsClassifier(n_neighbors=best_k).fit(Xv.loc[train], y[train])
+        pred = (knn.predict_proba(Xv.loc[test])[:, 1] >= cutoff).astype(int)
+        row = scores("German", var, y[test], pred)
+        row.update({"k": best_k, "share_flagged": pred.mean()})
+        rows.append(row)
+    ranked = pd.DataFrame(rows).rename(columns={"model": "variable"}).sort_values("f1", ascending=False)
+    ranked["flag_everyone_f1"] = 2 * p / (1 + p)
+    ranked["beats_flag_everyone"] = ranked["f1"] > ranked["flag_everyone_f1"]
+    ranked["sensitive"] = ranked["variable"].isin(SENSITIVE)
+    return ranked
+
+
 def zscore(s):
     return (s - s.mean()) / s.std()
 
@@ -185,6 +210,12 @@ if __name__ == "__main__":
                   "beats_flag_everyone", "sensitive"]].round(3).to_string(index=False))
     print(f"Flag everyone bad scores F1 {ranked['flag_everyone_f1'].iloc[0]:.3f}")
     ranked.to_csv(OUT / "single_variable_f1.csv", index=False)
+
+    knn_ranked = rank_single_variables_knn()
+    print("\nOne variable at a time with KNN (cutoff = training bad rate), ranked by F1:")
+    print(knn_ranked[["variable", "k", "f1", "accuracy", "precision", "recall", "share_flagged",
+                      "beats_flag_everyone", "sensitive"]].round(3).to_string(index=False))
+    knn_ranked.to_csv(OUT / "single_variable_knn_f1.csv", index=False)
 
     together, alone = shared_variable_models()
     cols = ["trained_on", "dataset", "model", "variables", "f1", "accuracy", "precision", "recall",

@@ -37,9 +37,10 @@ class DatasetStats:
 
     def detect_outliers_iqr(self, column: str):
         threshold = 1.5
-        iqr_val = self.iqr(column)
+        q75, q25 = np.percentile(self.data[column].dropna(), [75, 25])
+        iqr_val = q75 - q25
         lower_bound = q25 - (threshold * iqr_val)
-        higher_bound = q75 + (threshold * iqr_val)
+        upper_bound = q75 + (threshold * iqr_val)
         return self.data[
             (self.data[column] < lower_bound) | (self.data[column] > upper_bound)
         ]
